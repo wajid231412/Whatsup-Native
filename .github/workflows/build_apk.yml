@@ -26,7 +26,7 @@ jobs:
 
       - name: Create Android platform files & configure permissions
         run: |
-          flutter create --platforms=android --org com.wajid.whatsup .
+          flutter create --platforms=android --org com.wajid.whatsup --project-name whatsup_native .
           python3 configure_android.py
 
       - name: Get Flutter dependencies
