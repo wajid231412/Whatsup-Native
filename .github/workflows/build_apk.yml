@@ -1,43 +1,28 @@
-name: Build Whatsup Native APK
+name: whatsup_native
+description: Whatsup Native Messenger with Full-Screen Incoming Calls
+publish_to: 'none'
+version: 1.0.0+1
 
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
+environment:
+  sdk: '>=3.2.0 <4.0.0'
 
-jobs:
-  build-apk:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+dependencies:
+  flutter:
+    sdk: flutter
+  firebase_core: ^3.12.1
+  firebase_database: ^11.3.4
+  flutter_webrtc: ^0.12.12+hotfix.1
+  flutter_callkit_incoming: ^2.0.4+2
+  permission_handler: ^11.4.0
+  audioplayers: ^6.4.0
+  record: ^5.2.0
+  path_provider: ^2.1.5
+  shared_preferences: ^2.5.2
+  uuid: ^4.5.1
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
+dependency_overrides:
+  record_platform_interface: ^1.2.0
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.29.0'
-          channel: 'stable'
-
-      - name: Create Android platform files & configure permissions
-        run: |
-          flutter create --platforms=android --org com.wajid.whatsup --project-name whatsup_native .
-          python3 configure_android.py
-
-      - name: Get Flutter dependencies
-        run: flutter pub get
-
-      - name: Build Release APK
-        run: flutter build apk --release
-
-      - name: Upload Whatsup APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Whatsup-Native-CallKit-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
-          
+flutter:
+  uses-material-design: true
+  
