@@ -1,110 +1,38 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
-import 'dart:ui';
-
-import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_background_service/flutter_background_service.dart';
-import 'package:flutter_callkit_incoming/entities/entities.dart';
-import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
+import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-const FirebaseOptions kFirebaseOptions = FirebaseOptions(
-  apiKey: "AIzaSyDEEzZ2ezbEC_tLhTUFGF212Js4lCyY7kg",
-  authDomain: "bono-95bd5.firebaseapp.com",
-  databaseURL: "https://bono-95bd5-default-rtdb.firebaseio.com",
-  projectId: "bono-95bd5",
-  storageBucket: "bono-95bd5.firebasestorage.app",
-  messagingSenderId: "702379260116",
-  appId: "1:702379260116:web:d00770201e277e5befe341",
+const FirebaseOptions _firebaseOptions = FirebaseOptions(
+  apiKey: 'AIzaSyDummyKeyReplaceIfNeeded123456',
+  appId: '1:123456789000:android:whatsupnative01',
+  messagingSenderId: '123456789000',
+  projectId: 'whatsup-c0a9f',
+  databaseURL: 'https://whatsup-c0a9f-default-rtdb.firebaseio.com',
 );
 
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
-Map<String, dynamic>? pendingIncomingOffer;
+const Map<String, dynamic> _rtcConfig = {
+  'iceServers': [
+    {'urls': 'stun:stun.l.google.com:19302'},
+    {'urls': 'stun:stun1.l.google.com:19302'},
+  ]
+};
 
-Future<void> main() async {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: kFirebaseOptions);
-  await initializeBackgroundCallListener();
+  await Firebase.initializeApp(options: _firebaseOptions);
   runApp(const WhatsupApp());
-}
-
-/// ================= BACKGROUND SERVICE FOR NATIVE FULLSCREEN CALLKIT =================
-Future<void> initializeBackgroundCallListener() async {
-  final service = FlutterBackgroundService();
-  await service.configure(
-    androidConfiguration: AndroidConfiguration(
-      onStart: onBackgroundServiceStart,
-      autoStart: true,
-      isForegroundMode: true,
-      initialNotificationTitle: 'Whatsup',
-      initialNotificationContent: 'Ready for incoming calls & messages',
-      foregroundServiceTypes: [AndroidForegroundType.phoneCall],
-    ),
-    iosConfiguration: IosConfiguration(autoStart: false),
-  );
-}
-
-@pragma('vm:entry-point')
-void onBackgroundServiceStart(ServiceInstance service) async {
-  DartPluginRegistrant.ensureInitialized();
-  await Firebase.initializeApp(options: kFirebaseOptions);
-
-  final prefs = await SharedPreferences.getInstance();
-  final myId = prefs.getString('whatsup_4id') ?? '';
-  if (myId.isEmpty) return;
-
-  final db = FirebaseDatabase.instance;
-  final sigRef = db.ref('whatsup_signals/$myId');
-
-  sigRef.onChildAdded.listen((event) async {
-    final val = event.snapshot.value;
-    if (val is! Map) return;
-    final data = Map<String, dynamic>.from(val);
-    if (data['type'] == 'offer') {
-      final callUuid = const Uuid().v4();
-      final callerName = (data['fromName'] ?? 'Friend').toString();
-      final callerId = (data['from'] ?? '').toString();
-      final isVideo = (data['callType'] ?? 'video') == 'video';
-
-      await prefs.setString('pending_offer_json', jsonEncode(data));
-
-      final params = CallKitParams(
-        id: callUuid,
-        nameCaller: '$callerName (ID: $callerId)',
-        appName: 'Whatsup',
-        handle: isVideo ? 'Whatsup Video Call' : 'Whatsup Audio Call',
-        type: isVideo ? 1 : 0,
-        duration: 35000,
-        textAccept: 'Accept',
-        textDecline: 'Decline',
-        extra: <String, dynamic>{'offer': jsonEncode(data)},
-        android: const AndroidParams(
-          isCustomNotification: true,
-          isShowLogo: false,
-          ringtonePath: 'system_ringtone_default',
-          backgroundColor: '#071216',
-          actionColor: '#00D98B',
-          textColor: '#FFFFFF',
-          incomingCallNotificationChannelName: 'Whatsup Incoming Calls',
-          isShowCallID: true,
-        ),
-      );
-      await FlutterCallkitIncoming.showCallkitIncoming(params);
-    } else if (data['type'] == 'hangup') {
-      await FlutterCallkitIncoming.endAllCalls();
-    }
-  });
 }
 
 class WhatsupApp extends StatelessWidget {
@@ -113,16 +41,14 @@ class WhatsupApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      navigatorKey: navigatorKey,
-      debugShowCheckedModeBanner: false,
       title: 'Whatsup',
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF071216),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF00D98B),
-          secondary: Color(0xFF00A86B),
-          surface: Color(0xFF0E1D24),
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF008069),
+          primary: const Color(0xFF008069),
         ),
+        useMaterial3: true,
       ),
       home: const RootGate(),
     );
@@ -131,172 +57,158 @@ class WhatsupApp extends StatelessWidget {
 
 class RootGate extends StatefulWidget {
   const RootGate({super.key});
+
   @override
   State<RootGate> createState() => _RootGateState();
 }
 
 class _RootGateState extends State<RootGate> {
-  String _myId = '';
-  String _myName = '';
+  String? _myId;
+  String? _myName;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadIdentity();
+    _initSession();
   }
 
-  Future<void> _loadIdentity() async {
+  Future<void> _initSession() async {
+    await [
+      Permission.camera,
+      Permission.microphone,
+      Permission.notification,
+    ].request();
+
     final prefs = await SharedPreferences.getInstance();
+    final savedId = prefs.getString('whatsup_id');
+    final savedName = prefs.getString('whatsup_name');
+
+    if (savedId != null && savedName != null) {
+      await FirebaseDatabase.instance.ref('users/$savedId').update({
+        'name': savedName,
+        'online': true,
+        'lastSeen': ServerValue.timestamp,
+      });
+      setState(() {
+        _myId = savedId;
+        _myName = savedName;
+        _loading = false;
+      });
+    } else {
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _register(String name, String phone) async {
+    final cleanId = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleanId.isEmpty || name.trim().isEmpty) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('whatsup_id', cleanId);
+    await prefs.setString('whatsup_name', name.trim());
+
+    await FirebaseDatabase.instance.ref('users/$cleanId').set({
+      'id': cleanId,
+      'name': name.trim(),
+      'online': true,
+      'lastSeen': ServerValue.timestamp,
+    });
+
     setState(() {
-      _myId = prefs.getString('whatsup_4id') ?? '';
-      _myName = prefs.getString('whatsup_name') ?? '';
-      _loading = false;
+      _myId = cleanId;
+      _myName = name.trim();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator(color: Color(0xFF008069))),
+      );
     }
-    if (_myId.isEmpty) {
-      return SignUpScreen(onSignedUp: (id, name) async {
-        await FlutterBackgroundService().startService();
-        setState(() {
-          _myId = id;
-          _myName = name;
-        });
-      });
+    if (_myId == null) {
+      return SetupScreen(onComplete: _register);
     }
-    return HomeMessengerScreen(myId: _myId, myName: _myName);
+    return HomeMessengerScreen(myId: _myId!, myName: _myName!);
   }
 }
 
-/// ================= 1. SIGN UP SCREEN (4-DIGIT UNIQUE ID) =================
-class SignUpScreen extends StatefulWidget {
-  final Function(String id, String name) onSignedUp;
-  const SignUpScreen({super.key, required this.onSignedUp});
+class SetupScreen extends StatefulWidget {
+  final Future<void> Function(String name, String phone) onComplete;
+  const SetupScreen({super.key, required this.onComplete});
 
   @override
-  State<SignUpScreen> createState() => _SignUpScreenState();
+  State<SetupScreen> createState() => _SetupScreenState();
 }
 
-class _SignUpScreenState extends State<SignUpScreen> {
+class _SetupScreenState extends State<SetupScreen> {
   final _nameCtrl = TextEditingController();
-  bool _busy = false;
-
-  Future<void> _createAccount() async {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty) return;
-    setState(() => _busy = true);
-
-    await [
-      Permission.camera,
-      Permission.microphone,
-      Permission.notification,
-      Permission.systemAlertWindow,
-      Permission.ignoreBatteryOptimizations,
-    ].request();
-
-    final db = FirebaseDatabase.instance;
-    final rng = Random();
-    String uniqueId = '';
-
-    for (int i = 0; i < 20; i++) {
-      final candidate = (1000 + rng.nextInt(9000)).toString();
-      final snap = await db.ref('whatsup_users/$candidate').get();
-      if (!snap.exists) {
-        uniqueId = candidate;
-        break;
-      }
-    }
-    if (uniqueId.isEmpty) uniqueId = (1000 + rng.nextInt(9000)).toString();
-
-    await db.ref('whatsup_users/$uniqueId').set({
-      'id': uniqueId,
-      'name': name,
-      'online': true,
-      'lastSeen': ServerValue.timestamp,
-    });
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('whatsup_4id', uniqueId);
-    await prefs.setString('whatsup_name', name);
-
-    setState(() => _busy = false);
-    widget.onSignedUp(uniqueId, name);
-  }
+  final _phoneCtrl = TextEditingController();
+  bool _saving = false;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Container(
-            padding: const EdgeInsets.all(26),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0E1D24),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.white12),
+      backgroundColor: const Color(0xFFECE5DD),
+      appBar: AppBar(
+        title: const Text('Whatsup Setup', style: TextStyle(color: Colors.white)),
+        backgroundColor: const Color(0xFF008069),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.chat_rounded, size: 72, color: Color(0xFF008069)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Apna Naam',
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(),
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF00D98B),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: const Icon(Icons.chat_bubble_rounded, size: 38, color: Color(0xFF032116)),
-                ),
-                const SizedBox(height: 16),
-                const Text('Whatsup', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                const Text(
-                  'Sign up to get your permanent 4-Digit Unique ID for private text, voice clips, audio & video calls.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-                const SizedBox(height: 22),
-                TextField(
-                  controller: _nameCtrl,
-                  decoration: InputDecoration(
-                    hintText: 'Enter your name',
-                    filled: true,
-                    fillColor: const Color(0xFF071216),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00D98B),
-                      foregroundColor: const Color(0xFF032116),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                    onPressed: _busy ? null : _createAccount,
-                    child: _busy
-                        ? const CircularProgressIndicator(color: Color(0xFF032116))
-                        : const Text('Get My 4-Digit ID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Apna Number / ID (e.g. 03001234567)',
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(),
+              ),
             ),
-          ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF008069),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        setState(() => _saving = true);
+                        await widget.onComplete(_nameCtrl.text, _phoneCtrl.text);
+                        if (mounted) setState(() => _saving = false);
+                      },
+                child: Text(_saving ? 'Saving...' : 'Shuru Karein'),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// ================= 2. MAIN WORKSPACE (4-DIGIT ID + CHAT WITH FRIENDS + CALLS) =================
 class HomeMessengerScreen extends StatefulWidget {
   final String myId;
   final String myName;
@@ -309,195 +221,134 @@ class HomeMessengerScreen extends StatefulWidget {
 class _HomeMessengerScreenState extends State<HomeMessengerScreen> {
   final _db = FirebaseDatabase.instance;
   final _msgCtrl = TextEditingController();
-  final _audioRecorder = AudioRecorder();
-  final _audioPlayer = AudioPlayer();
+  final _addFriendCtrl = TextEditingController();
+  final AudioRecorder _audioRecorder = AudioRecorder();
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
-  Map<String, Map<String, String>> _friends = {};
+  Map<String, dynamic> _friends = {};
   String _activeFriendId = '';
   bool _isRecording = false;
   StreamSubscription? _signalSub;
   StreamSubscription? _callKitSub;
+  Map<String, dynamic>? _pendingIncomingOffer;
 
   @override
   void initState() {
     super.initState();
-    _requestAllPermissions();
-    _loadSavedFriends();
-    _listenForegroundSignals();
+    _listenUsers();
+    _listenIncomingSignals();
     _listenCallKitEvents();
   }
 
-  Future<void> _requestAllPermissions() async {
-    await [
-      Permission.camera,
-      Permission.microphone,
-      Permission.notification,
-      Permission.systemAlertWindow,
-      Permission.ignoreBatteryOptimizations,
-    ].request();
+  void _listenUsers() {
+    _db.ref('users').onValue.listen((event) {
+      final val = event.snapshot.value;
+      if (val is Map && mounted) {
+        final mapped = <String, dynamic>{};
+        val.forEach((k, v) {
+          if (k.toString() != widget.myId && v is Map) {
+            mapped[k.toString()] = Map<String, dynamic>.from(v);
+          }
+        });
+        setState(() {
+          _friends = mapped;
+        });
+      }
+    });
   }
 
-  Future<void> _loadSavedFriends() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('whatsup_friends_map');
-    if (raw != null) {
-      final decoded = Map<String, dynamic>.from(jsonDecode(raw));
-      setState(() {
-        _friends = decoded.map((k, v) => MapEntry(k, Map<String, String>.from(v)));
-      });
-    }
-  }
+  void _listenIncomingSignals() {
+    _db.ref('signals/${widget.myId}').onChildAdded.listen((event) async {
+      final data = event.snapshot.value;
+      if (data is! Map) return;
+      final sig = Map<String, dynamic>.from(data);
+      final type = sig['type']?.toString() ?? '';
 
-  Future<void> _saveFriend(String id, String name) async {
-    _friends[id] = {'id': id, 'name': name};
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('whatsup_friends_map', jsonEncode(_friends));
-    if (mounted) setState(() {});
+      if (type == 'offer') {
+        _pendingIncomingOffer = sig;
+        final callUuid = sig['callId']?.toString() ?? const Uuid().v4();
+        final callerName = sig['fromName']?.toString() ?? sig['from']?.toString() ?? 'Unknown';
+        final isVideo = sig['isVideo'] == true;
+
+        final params = CallKitParams(
+          id: callUuid,
+          nameCaller: callerName,
+          appName: 'Whatsup',
+          handle: sig['from']?.toString() ?? '',
+          type: isVideo ? 1 : 0,
+          duration: 35000,
+          textAccept: 'Accept',
+          textDecline: 'Decline',
+          extra: <String, dynamic>{
+            'peerId': sig['from'],
+            'peerName': callerName,
+            'isVideo': isVideo,
+          },
+          android: const AndroidParams(
+            isCustomNotification: true,
+            isShowLogo: false,
+            ringtonePath: 'system_ringtone_default',
+            backgroundColor: '#008069',
+            actionColor: '#25D366',
+            incomingCallNotificationChannelName: 'Whatsup Incoming Calls',
+            missedCallNotificationChannelName: 'Whatsup Missed Calls',
+          ),
+        );
+        await FlutterCallkitIncoming.showCallkitIncoming(params);
+      } else if (type == 'end' || type == 'reject') {
+        await FlutterCallkitIncoming.endAllCalls();
+      }
+    });
   }
 
   void _listenCallKitEvents() {
     _callKitSub = FlutterCallkitIncoming.onEvent.listen((CallEvent? event) async {
       if (event == null) return;
       if (event.event == Event.actionCallAccept) {
-        final prefs = await SharedPreferences.getInstance();
-        final offerStr = prefs.getString('pending_offer_json');
-        if (offerStr != null) {
-          final offerData = Map<String, dynamic>.from(jsonDecode(offerStr));
-          await prefs.remove('pending_offer_json');
+        final offer = _pendingIncomingOffer;
+        if (offer != null && mounted) {
+          final peerId = offer['from']?.toString() ?? '';
+          final peerName = offer['fromName']?.toString() ?? peerId;
+          final isVideo = offer['isVideo'] == true;
           _openCallScreen(
-            peerId: offerData['from'].toString(),
-            peerName: (offerData['fromName'] ?? 'Friend').toString(),
-            isVideo: (offerData['callType'] ?? 'video') == 'video',
-            incomingOffer: offerData,
+            peerId: peerId,
+            peerName: peerName,
+            isVideo: isVideo,
+            incomingOffer: offer,
           );
         }
       } else if (event.event == Event.actionCallDecline) {
-        final prefs = await SharedPreferences.getInstance();
-        final offerStr = prefs.getString('pending_offer_json');
-        if (offerStr != null) {
-          final offerData = Map<String, dynamic>.from(jsonDecode(offerStr));
-          await prefs.remove('pending_offer_json');
-          await _db.ref('whatsup_signals/${offerData['from']}').push().set({
-            'type': 'hangup',
+        final offer = _pendingIncomingOffer;
+        if (offer != null) {
+          final peerId = offer['from']?.toString() ?? '';
+          await _db.ref('signals/$peerId').push().set({
+            'type': 'reject',
             'from': widget.myId,
+            'time': ServerValue.timestamp,
           });
+          await _db.ref('signals/${widget.myId}').remove();
+          _pendingIncomingOffer = null;
         }
       }
     });
   }
 
-  void _listenForegroundSignals() {
-    _signalSub = _db.ref('whatsup_signals/${widget.myId}').onChildAdded.listen((event) async {
-      final val = event.snapshot.value;
-      if (val is! Map) return;
-      final data = Map<String, dynamic>.from(val);
-
-      if (data['type'] == 'offer') {
-        await event.snapshot.ref.remove();
-        final callerId = data['from'].toString();
-        final callerName = (data['fromName'] ?? 'User $callerId').toString();
-        await _saveFriend(callerId, callerName);
-
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('pending_offer_json', jsonEncode(data));
-
-        final params = CallKitParams(
-          id: const Uuid().v4(),
-          nameCaller: '$callerName (ID: $callerId)',
-          appName: 'Whatsup',
-          handle: data['callType'] == 'audio' ? 'Whatsup Audio Call' : 'Whatsup Video Call',
-          type: data['callType'] == 'audio' ? 0 : 1,
-          duration: 35000,
-          textAccept: 'Accept',
-          textDecline: 'Decline',
-          android: const AndroidParams(
-            isCustomNotification: true,
-            ringtonePath: 'system_ringtone_default',
-            backgroundColor: '#071216',
-            actionColor: '#00D98B',
-            textColor: '#FFFFFF',
-            incomingCallNotificationChannelName: 'Whatsup Incoming Calls',
-          ),
-        );
-        await FlutterCallkitIncoming.showCallkitIncoming(params);
-      }
-    });
+  String _chatRoomId(String peerId) {
+    final ids = [widget.myId, peerId]..sort();
+    return '${ids[0]}_${ids[1]}';
   }
 
-  void _openAddFriendDialog() {
-    final idCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0E1D24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Chat with Friends', style: TextStyle(fontWeight: FontWeight.w800)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Enter your friend\'s 4-Digit Unique ID:', style: TextStyle(color: Colors.white70, fontSize: 13)),
-            const SizedBox(height: 14),
-            TextField(
-              controller: idCtrl,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 26, letterSpacing: 8, fontWeight: FontWeight.w800),
-              decoration: InputDecoration(
-                hintText: '4829',
-                filled: true,
-                fillColor: const Color(0xFF071216),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00D98B), foregroundColor: const Color(0xFF032116)),
-            onPressed: () async {
-              final targetId = idCtrl.text.trim();
-              if (targetId.length != 4 || targetId == widget.myId) return;
-              final snap = await _db.ref('whatsup_users/$targetId').get();
-              if (!snap.exists()) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('ID $targetId not found. Ask friend to sign up first!')),
-                  );
-                }
-                return;
-              }
-              final userMap = Map<String, dynamic>.from(snap.value as Map);
-              final name = (userMap['name'] ?? 'User $targetId').toString();
-              await _saveFriend(targetId, name);
-              if (ctx.mounted) Navigator.pop(ctx);
-              setState(() => _activeFriendId = targetId);
-            },
-            child: const Text('Connect', style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _convId(String a, String b) {
-    final list = [a, b]..sort();
-    return '${list[0]}_${list[1]}';
-  }
-
-  Future<void> _sendTextMessage() async {
+  Future<void> _sendText() async {
     final text = _msgCtrl.text.trim();
     if (text.isEmpty || _activeFriendId.isEmpty) return;
     _msgCtrl.clear();
-    setState(() {});
-    final cid = _convId(widget.myId, _activeFriendId);
-    await _db.ref('whatsup_chats/$cid').push().set({
+    final room = _chatRoomId(_activeFriendId);
+    await _db.ref('chats/$room').push().set({
       'from': widget.myId,
       'fromName': widget.myName,
       'type': 'text',
       'text': text,
-      'time': TimeOfDay.now().format(context),
+      'time': ServerValue.timestamp,
     });
   }
 
@@ -515,26 +366,63 @@ class _HomeMessengerScreenState extends State<HomeMessengerScreen> {
       setState(() => _isRecording = false);
       if (path != null) {
         final bytes = await File(path).readAsBytes();
-        final b64 = 'data:audio/mp4;base64,${base64Encode(bytes)}';
-        final cid = _convId(widget.myId, _activeFriendId);
-        await _db.ref('whatsup_chats/$cid').push().set({
+        final b64 = base64Encode(bytes);
+        final room = _chatRoomId(_activeFriendId);
+        await _db.ref('chats/$room').push().set({
           'from': widget.myId,
           'fromName': widget.myName,
           'type': 'voice',
-          'audioUrl': b64,
-          'time': TimeOfDay.now().format(context),
+          'audioB64': b64,
+          'time': ServerValue.timestamp,
         });
       }
     }
   }
 
-  Future<void> _playVoiceClip(String dataUrl) async {
-    final cleanB64 = dataUrl.contains(',') ? dataUrl.split(',').last : dataUrl;
-    final bytes = base64Decode(cleanB64);
+  Future<void> _playVoice(String b64) async {
+    final bytes = base64Decode(b64);
     final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/play_${DateTime.now().millisecondsSinceEpoch}.audio');
+    final f = File('${dir.path}/play_${DateTime.now().millisecondsSinceEpoch}.m4a');
     await f.writeAsBytes(bytes);
     await _audioPlayer.play(DeviceFileSource(f.path));
+  }
+
+  Future<void> _addFriendDialog() async {
+    _addFriendCtrl.clear();
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Contact Add Karein'),
+        content: TextField(
+          controller: _addFriendCtrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(hintText: 'Friend ka Number / ID likhein'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final fid = _addFriendCtrl.text.replaceAll(RegExp(r'[^0-9+]'), '');
+              if (fid.isNotEmpty) {
+                final snap = await _db.ref('users/$fid').get();
+                if (!snap.exists) {
+                  await _db.ref('users/$fid').set({
+                    'id': fid,
+                    'name': fid,
+                    'online': false,
+                  });
+                }
+                if (mounted) {
+                  setState(() => _activeFriendId = fid);
+                }
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Open Chat'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openCallScreen({
@@ -568,11 +456,143 @@ class _HomeMessengerScreenState extends State<HomeMessengerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activeFriend = _friends[_activeFriendId];
+    if (_activeFriendId.isEmpty) {
+      final friendList = _friends.values.toList();
+      return Scaffold(
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF008069),
+          title: Text('Whatsup (${widget.myName})', style: const TextStyle(color: Colors.white)),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.person_add, color: Colors.white),
+              onPressed: _addFriendDialog,
+            ),
+          ],
+        ),
+        body: friendList.isEmpty
+            ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('Koi contact nahi mila. Upar + se number add karein.'),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _addFriendDialog,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Number Add Karein'),
+                    ),
+                  ],
+                ),
+              )
+            : ListView.separated(
+                itemCount: friendList.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (ctx, i) {
+                  final f = Map<String, dynamic>.from(friendList[i] as Map);
+                  final fid = f['id']?.toString() ?? '';
+                  final fname = f['name']?.toString() ?? fid;
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFF008069),
+                      child: Text(
+                        fname.isNotEmpty ? fname[0].toUpperCase() : '?',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    title: Text(fname, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text(fid),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.call, color: Color(0xFF008069)),
+                          onPressed: () => _openCallScreen(
+                            peerId: fid,
+                            peerName: fname,
+                            isVideo: false,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.videocam, color: Color(0xFF008069)),
+                          onPressed: () => _openCallScreen(
+                            peerId: fid,
+                            peerName: fname,
+                            isVideo: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                    onTap: () => setState(() => _activeFriendId = fid),
+                  );
+                },
+              ),
+      );
+    }
+
+    final peerMap = _friends[_activeFriendId];
+    final peerName = (peerMap is Map && peerMap['name'] != null)
+        ? peerMap['name'].toString()
+        : _activeFriendId;
+    final room = _chatRoomId(_activeFriendId);
 
     return Scaffold(
+      backgroundColor: const Color(0xFFECE5DD),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF10222A),
-        title: GestureDetector(
-          onTap: () {
-           
+        backgroundColor: const Color(0xFF008069),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => setState(() => _activeFriendId = ''),
+        ),
+        title: Text(peerName, style: const TextStyle(color: Colors.white)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.call, color: Colors.white),
+            onPressed: () => _openCallScreen(
+              peerId: _activeFriendId,
+              peerName: peerName,
+              isVideo: false,
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.videocam, color: Colors.white),
+            onPressed: () => _openCallScreen(
+              peerId: _activeFriendId,
+              peerName: peerName,
+              isVideo: true,
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: StreamBuilder<DatabaseEvent>(
+              stream: _db.ref('chats/$room').orderByChild('time').onValue,
+              builder: (context, snapshot) {
+                final raw = snapshot.data?.snapshot.value;
+                if (raw is! Map) {
+                  return const Center(child: Text('Koi message nahi hai. Salam bhejein!'));
+                }
+                final items = raw.values
+                    .whereType()
+                    .map((e) => Map<String, dynamic>.from(e))
+                    .toList()
+                  ..sort((a, b) => ((a['time'] ?? 0) as num).compareTo((b['time'] ?? 0) as num));
+
+                return ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: items.length,
+                  itemBuilder: (ctx, idx) {
+                    final m = items[idx];
+                    final isMe = m['from']?.toString() == widget.myId;
+                    final mType = m['type']?.toString() ?? 'text';
+                    return Align(
+                      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isMe ? const Color(0xFFD9FDD3) : Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+            
